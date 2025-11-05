@@ -96,6 +96,286 @@ function showNextToast() {
 // 添加显示/隐藏 loading 的函数
 let loadingTimeoutId = null;
 
+// 渲染用户管理界面
+function renderUserManagement() {
+    const userManagementDiv = document.getElementById('userManagement');
+    if (!userManagementDiv) return;
+
+    const isLoggedIn = UserSession.isLoggedIn();
+    const currentUser = UserSession.getCurrentUser();
+
+    if (isLoggedIn && currentUser) {
+        // 已登录状态
+        userManagementDiv.innerHTML = `
+            <div class="text-center mb-3">
+                <p class="text-sm text-gray-400">当前用户：</p>
+                <p class="text-lg font-bold gradient-text">${currentUser.username}</p>
+            </div>
+            <button onclick="handleLogout()" class="px-4 py-2 w-full bg-gradient-to-r from-red-500 to-pink-500 hover:from-red-600 hover:to-pink-600 text-white rounded-lg text-sm transition-all duration-300 shadow-md hover:shadow-lg">登出</button>
+        `;
+    } else {
+        // 未登录状态，显示登录/注册表单
+        userManagementDiv.innerHTML = `
+            <!-- 登录表单 -->
+            <div class="mb-4">
+                <h4 class="text-sm font-medium text-gray-400 mb-2">登录</h4>
+                <input type="text" id="loginUsername" placeholder="用户名" class="w-full bg-[#222] border border-[#333] text-white px-2 py-1 rounded mb-2" autocomplete="off">
+                <input type="password" id="loginPassword" placeholder="密码" class="w-full bg-[#222] border border-[#333] text-white px-2 py-1 rounded mb-2" autocomplete="off">
+                <button onclick="handleLogin()" class="px-4 py-2 w-full bg-gradient-to-r from-blue-500 to-indigo-500 hover:from-blue-600 hover:to-indigo-600 text-white rounded-lg text-sm transition-all duration-300 shadow-md hover:shadow-lg">登录</button>
+            </div>
+
+            <div class="border-t border-[#333] my-3"></div>
+
+            <!-- 注册表单 -->
+            <div>
+                <h4 class="text-sm font-medium text-gray-400 mb-2">注册</h4>
+                <input type="text" id="registerUsername" placeholder="用户名 (3-20字符)" class="w-full bg-[#222] border border-[#333] text-white px-2 py-1 rounded mb-2" autocomplete="off">
+                <input type="password" id="registerPassword" placeholder="密码 (至少6字符)" class="w-full bg-[#222] border border-[#333] text-white px-2 py-1 rounded mb-2" autocomplete="off">
+                <input type="email" id="registerEmail" placeholder="邮箱 (可选)" class="w-full bg-[#222] border border-[#333] text-white px-2 py-1 rounded mb-2" autocomplete="off">
+                <button onclick="handleRegister()" class="px-4 py-2 w-full bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600 text-white rounded-lg text-sm transition-all duration-300 shadow-md hover:shadow-lg">注册</button>
+            </div>
+        `;
+    }
+}
+
+// 处理用户登录
+async function handleLogin() {
+    const username = document.getElementById('loginUsername').value.trim();
+    const password = document.getElementById('loginPassword').value;
+
+    if (!username || !password) {
+        showToast('请输入用户名和密码', 'error');
+        return;
+    }
+
+    showLoading('登录中...');
+
+    const result = await UserSession.login(username, password);
+
+    hideLoading();
+
+    if (result.success) {
+        showToast('登录成功', 'success');
+        renderUserManagement();
+        renderUpstashConfig();
+    } else {
+        showToast(result.error || '登录失败', 'error');
+    }
+}
+
+// 处理用户注册
+async function handleRegister() {
+    const username = document.getElementById('registerUsername').value.trim();
+    const password = document.getElementById('registerPassword').value;
+    const email = document.getElementById('registerEmail').value.trim();
+
+    if (!username || !password) {
+        showToast('请输入用户名和密码', 'error');
+        return;
+    }
+
+    if (username.length < 3 || username.length > 20) {
+        showToast('用户名长度必须在3-20个字符之间', 'error');
+        return;
+    }
+
+    if (password.length < 6) {
+        showToast('密码长度必须至少6个字符', 'error');
+        return;
+    }
+
+    showLoading('注册中...');
+
+    const result = await UserSession.register(username, password, email);
+
+    hideLoading();
+
+    if (result.success) {
+        showToast('注册成功', 'success');
+        renderUserManagement();
+        renderUpstashConfig();
+    } else {
+        showToast(result.error || '注册失败', 'error');
+    }
+}
+
+// 处理用户登出
+async function handleLogout() {
+    showLoading('登出中...');
+
+    const result = await UserSession.logout();
+
+    hideLoading();
+
+    if (result.success) {
+        showToast('登出成功', 'success');
+        renderUserManagement();
+        renderUpstashConfig();
+    } else {
+        showToast(result.error || '登出失败', 'error');
+    }
+}
+
+// 渲染 Upstash 配置界面
+function renderUpstashConfig() {
+    const upstashConfigDiv = document.getElementById('upstashConfig');
+    if (!upstashConfigDiv) return;
+
+    const isLoggedIn = UserSession.isLoggedIn();
+    const currentUser = UserSession.getCurrentUser();
+
+    if (!isLoggedIn || !currentUser) {
+        upstashConfigDiv.innerHTML = `
+            <p class="text-sm text-gray-500 text-center">请先登录以配置 Upstash 云端存储</p>
+        `;
+        return;
+    }
+
+    const upstashConfig = currentUser.upstashConfig || { enabled: false, token: '', url: '' };
+
+    upstashConfigDiv.innerHTML = `
+        <!-- 云端存储开关 -->
+        <div class="flex items-center justify-between mb-3">
+            <div>
+                <label class="text-sm font-medium text-gray-400">启用云端存储</label>
+                <p class="text-xs text-gray-500 mt-1">将观看历史记录保存到 Upstash Redis</p>
+            </div>
+            <div class="relative inline-block w-12 align-middle select-none">
+                <input type="checkbox" id="upstashEnabledToggle" class="opacity-0 absolute w-full h-full cursor-pointer z-10" ${upstashConfig.enabled ? 'checked' : ''}>
+                <div class="toggle-bg bg-[#333] w-12 h-6 rounded-full transition-colors duration-300 ease-in-out ${upstashConfig.enabled ? 'bg-blue-500' : ''}"></div>
+                <div class="toggle-dot absolute w-5 h-5 bg-white rounded-full top-0.5 left-0.5 transition-transform duration-300 ease-in-out ${upstashConfig.enabled ? 'transform translate-x-6' : ''}"></div>
+            </div>
+        </div>
+
+        <!-- Upstash 配置表单 -->
+        <div id="upstashConfigForm" class="${upstashConfig.enabled ? '' : 'hidden'} space-y-2">
+            <input type="text" id="upstashToken" placeholder="Upstash REST API Token" value="${upstashConfig.token || ''}" class="w-full bg-[#222] border border-[#333] text-white px-2 py-1 rounded" autocomplete="off">
+            <input type="text" id="upstashUrl" placeholder="Upstash REST API URL" value="${upstashConfig.url || ''}" class="w-full bg-[#222] border border-[#333] text-white px-2 py-1 rounded" autocomplete="off">
+            <button onclick="handleUpstashConfigUpdate()" class="px-4 py-2 w-full bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 hover:from-indigo-600 hover:via-purple-600 hover:to-pink-600 text-white rounded-lg text-sm transition-all duration-300 shadow-md hover:shadow-lg">保存配置</button>
+        </div>
+    `;
+
+    // 添加开关事件监听
+    const upstashEnabledToggle = document.getElementById('upstashEnabledToggle');
+    const upstashConfigForm = document.getElementById('upstashConfigForm');
+    if (upstashEnabledToggle && upstashConfigForm) {
+        upstashEnabledToggle.addEventListener('change', (e) => {
+            if (e.target.checked) {
+                upstashConfigForm.classList.remove('hidden');
+            } else {
+                upstashConfigForm.classList.add('hidden');
+            }
+        });
+    }
+}
+
+// 处理 Upstash 配置更新
+async function handleUpstashConfigUpdate() {
+    const isEnabled = document.getElementById('upstashEnabledToggle').checked;
+    const token = document.getElementById('upstashToken').value.trim();
+    const url = document.getElementById('upstashUrl').value.trim();
+
+    if (isEnabled && (!token || !url)) {
+        showToast('请填写完整的 Upstash 配置信息', 'error');
+        return;
+    }
+
+    showLoading('保存配置中...');
+
+    const result = await UserSession.updateUpstashConfig({ enabled: isEnabled, token, url });
+
+    hideLoading();
+
+    if (result.success) {
+        showToast('配置保存成功', 'success');
+    } else {
+        showToast(result.error || '配置保存失败', 'error');
+    }
+}
+
+// 处理管理员登录
+async function handleAdminLogin() {
+    const password = document.getElementById('adminPassword').value;
+    if (!password) {
+        showToast('请输入管理员密码', 'error');
+        return;
+    }
+
+    showLoading('登录中...');
+
+    try {
+        const response = await fetch('/api/admin/users', {
+            method: 'GET',
+            headers: {
+                'Authorization': `Bearer ${password}`
+            },
+            credentials: 'include'
+        });
+
+        const data = await response.json();
+
+        hideLoading();
+
+        if (data.success) {
+            showToast('管理员登录成功', 'success');
+            renderUserList(data.users);
+        } else {
+            showToast(data.error || '管理员登录失败', 'error');
+        }
+    } catch (error) {
+        hideLoading();
+        console.error('管理员登录失败:', error);
+        showToast('管理员登录失败', 'error');
+    }
+}
+
+// 渲染用户列表
+function renderUserList(users) {
+    const userListTable = document.getElementById('userListTable');
+    if (!userListTable) return;
+
+    if (!users || users.length === 0) {
+        userListTable.innerHTML = '<div class="text-center text-gray-500 py-4">暂无用户</div>';
+        userListTable.classList.remove('hidden');
+        return;
+    }
+
+    // 创建表格
+    const tableHtml = `
+        <div class="overflow-x-auto">
+            <table class="w-full border-collapse">
+                <thead>
+                    <tr class="bg-[#222]">
+                        <th class="px-2 py-1 text-left text-xs font-medium text-gray-400 border-b border-[#333]">用户名</th>
+                        <th class="px-2 py-1 text-left text-xs font-medium text-gray-400 border-b border-[#333]">邮箱</th>
+                        <th class="px-2 py-1 text-left text-xs font-medium text-gray-400 border-b border-[#333]">云端存储</th>
+                        <th class="px-2 py-1 text-left text-xs font-medium text-gray-400 border-b border-[#333]">创建时间</th>
+                        <th class="px-2 py-1 text-left text-xs font-medium text-gray-400 border-b border-[#333]">最后登录</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${users.map(user => `
+                        <tr class="border-b border-[#222] hover:bg-[#222]">
+                            <td class="px-2 py-1 text-xs text-gray-300">${user.username}</td>
+                            <td class="px-2 py-1 text-xs text-gray-300">${user.email || '-'}</td>
+                            <td class="px-2 py-1 text-xs">
+                                <span class="px-1 py-0.5 rounded text-xs ${user.upstashConfig.enabled ? 'bg-green-500 text-white' : 'bg-gray-500 text-gray-200'}">
+                                    ${user.upstashConfig.enabled ? '已开启' : '已关闭'}
+                                </span>
+                            </td>
+                            <td class="px-2 py-1 text-xs text-gray-400">${formatTimestamp(user.createdAt)}</td>
+                            <td class="px-2 py-1 text-xs text-gray-400">${formatTimestamp(user.lastLoginAt)}</td>
+                        </tr>
+                    `).join('')}
+                </tbody>
+            </table>
+        </div>
+    `;
+
+    userListTable.innerHTML = tableHtml;
+    userListTable.classList.remove('hidden');
+}
+
 function showLoading(message = '加载中...') {
     // 清除任何现有的超时
     if (loadingTimeoutId) {
@@ -681,7 +961,7 @@ async function playFromHistory(url, title, episodeIndex, playbackPosition = 0) {
 // 添加观看历史 - 确保每个视频标题只有一条记录
 // IMPORTANT: videoInfo passed to this function should include a 'showIdentifier' property
 // (ideally `${sourceName}_${vod_id}`), 'sourceName', and 'vod_id'.
-function addToViewingHistory(videoInfo) {
+async function addToViewingHistory(videoInfo) {
     // 密码保护校验
     if (window.isPasswordProtected && window.isPasswordVerified) {
         if (window.isPasswordProtected() && !window.isPasswordVerified()) {
@@ -760,6 +1040,11 @@ function addToViewingHistory(videoInfo) {
 
         // 保存到本地存储
         localStorage.setItem('viewingHistory', JSON.stringify(history));
+
+        // 如果用户已登录，保存到云端
+        if (window.UserSession && UserSession.isLoggedIn()) {
+            await UserSession.saveViewingHistory(history);
+        }
     } catch (e) {
         // console.error('保存观看历史失败:', e);
     }

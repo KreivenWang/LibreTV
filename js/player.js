@@ -1261,6 +1261,13 @@ function saveCurrentProgress() {
                         history[idx].duration = duration;
                         history[idx].timestamp = Date.now();
                         localStorage.setItem('viewingHistory', JSON.stringify(history));
+
+                        // 如果用户已登录，保存到云端
+                        if (window.UserSession && UserSession.isLoggedIn()) {
+                            UserSession.saveViewingHistory(history).catch(e => {
+                                console.error('保存观看历史到云端失败:', e);
+                            });
+                        }
                     }
                 }
             }
