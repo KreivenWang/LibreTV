@@ -13,6 +13,245 @@ function isPasswordProtected() {
 }
 
 /**
+ * 用户会话管理
+ */
+const UserSession = {
+    /**
+     * 检查用户是否已登录
+     */
+    isLoggedIn() {
+        return localStorage.getItem('user') !== null;
+    },
+
+    /**
+     * 获取当前登录用户
+     */
+    getCurrentUser() {
+        const userJson = localStorage.getItem('user');
+        return userJson ? JSON.parse(userJson) : null;
+    },
+
+    /**
+     * 保存用户会话
+     */
+    saveUserSession(user) {
+        localStorage.setItem('user', JSON.stringify(user));
+    },
+
+    /**
+     * 清除用户会话
+     */
+    clearUserSession() {
+        localStorage.removeItem('user');
+    },
+
+    /**
+     * 用户注册
+     */
+    async register(username, password, email = '') {
+        try {
+            const response = await fetch('/api/auth/register', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ username, password, email }),
+                credentials: 'include'
+            });
+
+            const data = await response.json();
+            if (data.success) {
+                this.saveUserSession(data.user);
+            }
+            return data;
+        } catch (error) {
+            console.error('注册失败:', error);
+            return { success: false, error: '网络错误' };
+        }
+    },
+
+    /**
+     * 用户登录
+     */
+    async login(username, password) {
+        try {
+            const response = await fetch('/api/auth/login', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ username, password }),
+                credentials: 'include'
+            });
+
+            const data = await response.json();
+            if (data.success) {
+                this.saveUserSession(data.user);
+            }
+            return data;
+        } catch (error) {
+            console.error('登录失败:', error);
+            return { success: false, error: '网络错误' };
+        }
+    },
+
+    /**
+     * 用户登出
+     */
+    async logout() {
+        try {
+            const response = await fetch('/api/auth/logout', {
+                method: 'POST',
+                credentials: 'include'
+            });
+
+            const data = await response.json();
+            if (data.success) {
+                this.clearUserSession();
+            }
+            return data;
+        } catch (error) {
+            console.error('登出失败:', error);
+            this.clearUserSession();
+            return { success: true };
+        }
+    },
+
+    /**
+     * 更新用户Upstash配置
+     */
+    async updateUpstashConfig(config) {
+        try {
+            const response = await fetch('/api/user/upstash-config', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(config),
+                credentials: 'include'
+            });
+
+            const data = await response.json();
+            if (data.success) {
+                const user = this.getCurrentUser();
+                if (user) {
+                    user.upstashConfig = data.upstashConfig;
+                    this.saveUserSession(user);
+                }
+            }
+            return data;
+        } catch (error) {
+            console.error('更新Upstash配置失败:', error);
+            return { success: false, error: '网络错误' };
+        }
+    },
+
+    /**
+     * 获取用户Upstash配置
+     */
+    async getUpstashConfig() {
+        try {
+            const response = await fetch('/api/user/upstash-config', {
+                method: 'GET',
+                credentials: 'include'
+            });
+
+            const data = await response.json();
+            if (data.success) {
+                const user = this.getCurrentUser();
+                if (user) {
+                    user.upstashConfig = data.upstashConfig;
+                    this.saveUserSession(user);
+                }
+            }
+            return data;
+        } catch (error) {
+            console.error('获取Upstash配置失败:', error);
+            return { success: false, error: '网络错误' };
+        }
+    },
+
+    /**
+     * 保存观看历史记录
+     */
+    async saveViewingHistory(historyItem) {
+        try {
+            const response = await fetch('/api/user/viewing-history', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(historyItem),
+                credentials: 'include'
+            });
+
+            const data = await response.json();
+            return data;
+        } catch (error) {
+            console.error('保存观看历史失败:', error);
+            // 保存到本地存储作为备选
+            this.saveViewingHistoryLocal(historyItem);
+            return { success: false, error: '网络错误' };
+        }
+    },
+
+    /**
+     * 获取观看历史记录
+     */
+    async getViewingHistory() {
+        try {
+            const response = await fetch('/api/user/viewing-history', {
+                method: 'GET',
+                credentials: 'include'
+            });
+
+            const data = await response.json();
+            if (data.success) {
+                // 同时保存到本地存储作为缓存
+                localStorage.setItem('viewingHistory', JSON.stringify(data.viewingHistory));
+            }
+            return data;
+        } catch (error) {
+            console.error('获取观看历史失败:', error);
+            // 从本地存储获取
+            const localHistory = localStorage.getItem('viewingHistory');
+            return { success: true, viewingHistory: localHistory ? JSON.parse(localHistory) : [] };
+        }
+    },
+
+    /**
+     * 保存观看历史到本地存储
+     */
+    saveViewingHistoryLocal(historyItem) {
+        const localHistory = localStorage.getItem('viewingHistory');
+        let viewingHistory = localHistory ? JSON.parse(localHistory) : [];
+
+        // 移除相同URL的旧记录
+        viewingHistory = viewingHistory.filter(item => item.url !== historyItem.url);
+
+        // 添加新记录到开头
+        viewingHistory.unshift(historyItem);
+
+        // 限制历史记录数量（最多100条）
+        if (viewingHistory.length > 100) {
+            viewingHistory = viewingHistory.slice(0, 100);
+        }
+
+        localStorage.setItem('viewingHistory', JSON.stringify(viewingHistory));
+    },
+
+    /**
+     * 清除本地观看历史记录
+     */
+    clearViewingHistoryLocal() {
+        localStorage.removeItem('viewingHistory');
+    }
+};
+
+// 导出到全局
+window.UserSession = UserSession;
+
+/**
  * 检查是否强制要求设置密码
  * 如果没有设置有效的 PASSWORD，则认为需要强制设置密码
  * 为了安全考虑，所有部署都必须设置密码

@@ -80,8 +80,8 @@
                     <button onclick="selectAllAPIs(false)" class="px-2 py-1 bg-[#333] hover:bg-[#444] text-white text-xs rounded">全不选</button>
                     <button onclick="selectAllAPIs(true, true)" class="px-2 py-1 bg-[#333] hover:bg-[#444] text-white text-xs rounded">全选普通资源</button>
                 </div>
-                
-                <!-- API选择区域 - 使用滚动区域 -->
+
+                  <!-- API选择区域 - 使用滚动区域 -->
                 <div class="max-h-40 overflow-y-auto bg-[#191919] p-2 rounded-lg mb-3">
                     <div id="apiCheckboxes">
                         <!-- 这里将动态插入API复选框 -->
@@ -176,6 +176,30 @@
                 <button onclick="importConfig()" class="px-4 py-2 w-full bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 hover:from-indigo-600 hover:via-purple-600 hover:to-pink-600 text-white rounded-lg text-sm transition-all duration-300 shadow-md hover:shadow-lg mb-2">导入配置</button>
                 <button onclick="exportConfig()" class="px-4 py-2 mb-2 w-full bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 hover:from-indigo-600 hover:via-purple-600 hover:to-pink-600 text-white rounded-lg text-sm transition-all duration-300 shadow-md hover:shadow-lg">导出配置</button>
                 <button onclick="clearLocalStorage()" class="px-4 py-2 w-full bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 hover:from-indigo-600 hover:via-purple-600 hover:to-pink-600 text-white rounded-lg text-sm transition-all duration-300 shadow-md hover:shadow-lg">清除Cookie</button>
+            </div>
+
+            <!-- 管理员功能区域 -->
+            <div class="p-3 bg-[#151515] rounded-lg shadow-inner mt-3">
+                <label class="block text-sm font-medium text-gray-400 mb-3 border-b border-[#333] pb-1">管理员功能</label>
+                <input type="password" id="adminPassword" placeholder="输入管理员密码" class="w-full bg-[#222] border border-[#333] text-white px-2 py-1 rounded mb-2" autocomplete="off">
+                <button onclick="handleAdminLogin()" class="px-4 py-2 w-full bg-gradient-to-r from-red-500 to-pink-500 hover:from-red-600 hover:to-pink-600 text-white rounded-lg text-sm transition-all duration-300 shadow-md hover:shadow-lg">登录</button>
+                <div id="userListTable" class="hidden mt-3"></div>
+            </div>
+
+            <!-- 用户管理区域 -->
+            <div class="p-3 bg-[#151515] rounded-lg shadow-inner">
+                <label class="block text-sm font-medium text-gray-400 mb-3 border-b border-[#333] pb-1">用户管理</label>
+                <div id="userManagement">
+                    <!-- 用户登录/注册表单将动态插入这里 -->
+                </div>
+            </div>
+
+            <!-- Upstash 云端存储配置 -->
+            <div class="p-3 bg-[#151515] rounded-lg shadow-inner">
+                <label class="block text-sm font-medium text-gray-400 mb-3 border-b border-[#333] pb-1">Upstash 云端存储</label>
+                <div id="upstashConfig">
+                    <!-- Upstash 配置表单将动态插入这里 -->
+                </div>
             </div>
         </div>
     </div>
